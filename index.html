@@ -1,0 +1,450 @@
+<!DOCTYPE htmL>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name = "viewport" content="width=device-width, initial-scale=1">
+        <title>Happy Birthday Mummy!</title>
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600;700&family=Fraunces:ital,opsz,wght@0,9..144,600;1,9..144,400&display=swap" rel="stylesheet">
+        <style>
+            :root{color-scheme: dark; --bg:#0e0a16;--ink:#f4eef7; --rose:#ff8fa3; --gold:#ffd27a}
+            *{box-sizing:border-box;min-width:0}
+            html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden}
+            body{font:16px/1.55 "IBM Plex Mono", ui-monospace, monospace}
+            #sky{position:fixed; inset: 0;width: 100%;height: 100%;display: block;cursor: grab;touch-action: none;}
+            .bar{position: fixed;left: 0; right: 0;bottom: max(18px,env(safe-area-inset-bottom));display: flex;flex-direction:column;align-items:center; gap:8px;padding: 0 16px; opacity: 0;transform: translateY(10px);transition: opacity .8s,transform .8s;pointer-events: none;}
+            .bar.on{opacity: 1;transform: none; pointer-events: auto;}
+            button{font: 600 15px "IBM Plex Mono", monospace;min-height: 44px;padding: 0 22px;border-radius: 999px;border: 1px solid #ff8fa366;background: #ff8fa322;color: var(--ink);cursor: pointer;}
+            button:hover{background: #ff8fa33d}
+            button:focus-visible{outline: 2px solid var(--gold);outline-offset: 3px;}
+            button.ghost{border-color: #ffffff2e;background: transparent}
+            .theme{display: flex;align-items: center;gap: 6px;}
+            .theme button{width: 44px;padding: 0;font-size: 22px;line-height: 1; border-color: #ffffff2e;background:transparent}
+            #tname{font: italic 400 22px/1.2 Fraunces, Georgia, serif;min-width: 8.5em;text-align: center;transition: opacity .3s}
+            #tname.swap{opacity: 0;}
+            .row{display: flex;gap: 10px;flex-wrap: wrap;justify-content: center;}
+            .veil{position: fixed;inset: 0;display: grid;place-items: center;padding: 20px;background: #07040cb8;backdrop-filter: blur(6px);-webkit-backdrop-filter: blur(6px);opacity:0;pointer-events: none;transition: opacity .5s;perspective: 900px}
+            .veil.on{opacity: 1;pointer-events: auto;}
+            .card{width:min(460px,100%);max-height: calc(100svh - 40px);overflow: auto;background:linear-gradient(160deg,#2c1833,#180f20);border: 1px solid #ff8fa340;border-radius: 18px;padding: clamp(24px,5vw,40px);box-shadow: 0 30px 80px #000a;transform: rotateX(65deg)translateY(40px) scale(.92);transform-origin: 50% 100%;transition: transform .9s cubic-bezier(.2,1.25,.4,1)}
+            .veil.on .card{transform: none;}
+            .art{font: 700 14px/1.5 "IBM Plex Mono", monospace;color: var(--rose);white-space: pre;margin: 0 0 16px}
+            .card h2{font: 600 clamp(30px,7vw,40px)/1.05 Fraunces,Georgia,serif;margin: 0 0 6px;text-wrap: balance;}
+            .card p.dua{font:italic 400 18px/1.4 Fraunces, Georgia, serif;color: var(--gold);margin:0 0 20px}
+            .card p{font:400 15px/1.75 "IBM Plex Mono",monospace;margin: 0 0 14px;color: #eae1ef;}
+            .card p.sig{font: italic 400 20px/1.3 Fraunces,Georgia,serif;color: var(--rose);margin: 22px 0 4px;}
+            .card .close{margin-top: 18px;}
+            @media (prefers-reduced-motion: reduce){.card, .bar,.veil{transition: none;}}
+
+        </style>
+    </head>
+    <body>
+        <canvas id="sky" aria-label="An animated bouquet of flowers made of text characters"></canvas>
+
+        <div class="bar" id="bar">
+            <div class="theme">
+                <button id="prev" aria-label="Previous bouquet">&lsaquo;</button>
+                <span id="tname" aria-live="polite">Navy Blue</span>
+                <button id="next" aria-label="Next Bouquet">&rsaquo;</button>
+            </div>
+
+            <div class="row">
+                <button id="open">Open your card</button>
+                <button class="ghost" id="replay">Replay</button>
+            </div>
+        </div>
+
+        <div class="veil" id="veil" role="dialog" aria-modal="true" aria-labelledby="ttl">
+            <div class="card">
+                <pre class="art" aria-hidden="true"> _ _
+( @ )    *
+ \|/    *
+  |</pre>
+             <h2 id="ttl"></h2>
+             <p class="dua" id="dua"></p>
+             <div id="msg"></div>
+             <p class="sig" id="from"></p>
+             <button class="close" id="close">Close</button>
+            </div>
+        </div>
+
+        <script>
+            const CONFIG = {
+                name:"mummy dearest",
+                age: 48,
+                dua: " ",
+                message: [
+                    "      "
+                ],
+                from: "   "
+            };
+
+            const $ = s => document.querySelector(s);
+            const ord = n => n + (["th","st","nd","rd"][(n % 100 - 20) % 10] || ["th","st","nd","rd"][n % 100] || "th");
+            $("#ttl").textContent = `Happy ${ord(CONFIG.age)} Birthday, ${CONFIG.name}`;
+            $("#dua").textContent  =CONFIG.dua;
+            $("#from").textContent = CONFIG.from;
+            const msg = $("#msg")
+            CONFIG.message.forEach(t => {const p = document.createElement("p"); p.textContent = t; msg.appendChild(p);});
+            const CAPTION = `Happy ${ord(CONFIG.age)} birthday, ${CONFIG.name.toLowerCase()} ♥`;
+
+            const cv = $("#sky"), ctx = cv.getContext("2d");
+            const off = document.createElement("canvas"), oc = off.getContext("2d");
+            const glow = document.createElement("canvas"), gc = glow.getContext("2d");
+            const RM = matchMedia("(prefers-reduced-motion:reduce)").matches;
+            let W, H, DPR, fs, F, Hb, KX = 1, D = 1000, CY, RX, RY, YW, WW;
+            const PC = Math.cos(.42), PS = Math.sin(.42);
+            let ROT = 0, vel = 0, drag = null, stars = [], sparks = [], hearts = [];
+            let start = performance.now(), last = start, heartClock = 0, barShown = false, curT = 0;
+            let theme = 0,  heads = [], old = null, oldT = 0, bloomT = 1.2;
+
+            function rng(seed) { return () => (seed = (seed * 16807) % 2147483647, (seed - 1)/ 2147483646); }
+            const clamp = v => Math.max(0, Math.min(1, v));
+            const back = t => {const c = 1.7; return t<= 0 ? 0:1 + (c+1) * Math.pow(t -1,3) + c* Math.pow(t-1,2);};
+            const GREENS =["#3fbf6f", "#6fdc8c", "#2e9e5b","#8be0a4"]
+            const LEAF = [["#3fbf6f","#8be0a4"], ["#2e9e5b","#6fdc8c"]];
+            const WHITE = [["#ffffff", "#d6dcec"], ["#eef1ff","#a9b3cc"]];
+
+            /*THE BOUQUETS */
+
+            const THEMES = [
+            { name: "Navy Blue", wrap: ["#c9d2ea","#7d89ab"], rim:"#e6ebf7", ribbon: "#3d63ff", knot: "#cfe0ff", 
+              layers: [
+                {type: "rose", n:22, th:[0,1.15], r:[2.5,3], pals:[["#2b4dff","#5f7fff","#c9d6ff"],["#3b5bdb","#7d95ff","#ffffff"]]},
+                {type: "puff", n:30, th:[1,1.95],r:[1.9,2.4],pals:WHITE, push:1.04}]},
+            {name: "Tulip Garden", wrap:["#e0c49a","#9c7b50"], rim:"#f3e2c4",ribbon: "#ff6f91", knot:"#ffe0e8",
+                layers: [
+                    {type:"tulip", n:28, th: [0,1.55], r:[2.3, 2.8], pals:[["#ff4d5e", "#ff9aa5"], ["#ff7ac8", "#ffc4e6"],["#ffcf3f","#fff0a6"],["#ff8a3d","#ffc07a"],["#ffffff","#f3e8ff"]]},
+                    {type:"blade", n:16, th:[1.25, 1.95], r:[2.4,3], pals: LEAF, push:1.03}]},
+            {name: "Sunflowers", wrap: ["#a9d4ff", "#5a8fc4"], rim:"#dcefff", ribbon:"#ffd23f", knot:"#fff3b0",
+                layers: [
+                    {type: "sun", n:14, th: [0, 1.25], r: [3, 3.5], pals: [["#ffc61a","#ffe066","#6b3a12","#b0702a"]]},
+                    {type: "daisy", n:24, th:[.9, 1.95], r:[1.7, 2.1], pals: [["#ffffff","#e9e4ff", "#ffd23f"]], push:1.04},
+                    {type: "blade", n:8, th:[1.5,1.95], r:[2.4, 2.8], pals:LEAF, push:1.06}]},
+            {name: "Blush Roses", wrap:["#ffd6e0", "#c97a92"], rim:"#fff0f4", ribbon: "#ff4d6d", knot:"#ffffff",
+                layers: [
+                    {type:"rose", n:20, th: [0,1.2], r: [2.5,3], pals: [["#ff6f9a","#ffb3c8","#ffffff"],["#ff3b55","#ff8a9a","#ffd0d6"],["#ff9eb5","#ffd1dd","#ffffff"]]},
+                    {type:"spike", n:6,th:[.5,1.2], r: [2.4, 2.8], pals:[["#b18cff","#dccbff"]],push:1.02},
+                    {type:"puff", n:26, th:[1.05, 1.95], r:[1.9,2.4],  pals: WHITE, push:1.04}]}
+            ];
+
+            function shape(type, r, R){
+                const P = [], add = (x,y,ch,c) => P.push({x,y,ch,c});
+                const grid = fn => {
+                    const nj = Math.ceil(r/.8) + 1, ni = Math.ceil(r/.6) + 1;
+                    for(let j = -nj; j <= nj; j++) for (let i = -ni; i <= ni; i++) fn(i * .6, j* .8);
+                };
+                const petals = (n, from, w, inner) => {
+                    const o = R() * 6;
+                    for (let k = 0; k < n; k++) {
+                        const a = o + k * 2 * Math.PI / n, c = Math.cos(a), s = Math.sin(a);
+                        for (let d = r * from; d <= r; d += .5) for (const q of w)
+                        add(c * d - s * q, (s * d + c * q) * .95, d > r * .8 ? "o" : "0", d > r * .8 ? 1 : 0);
+                    }
+                    grid((x, y) => { if (Math.hypot(x, y) <= r * inner) inner > .4 ? add(x, y, (Math.round(x / .6) + Math.round(y / .8)) % 2 ? "#" : "@", (Math.round(x / .6) + Math.round(y / .8)) % 2 ? 2 : 3) : add(x, y, "@", 2); });
+                };
+                if (type === "rose") grid((x, y) => {
+                    const d = Math.hypot(x,y) / r;
+                    if(d > 1) return;
+                    const sw = Math.sin(Math.atan2(y,x) * 3 + d * 9);
+                    let ch, c;
+                    if (d < .22) { ch ="@"; c = 2; } else if (d < .6) {ch = sw > 0 ? "%" : "0"; c =0;}
+                    else if (d <.86) {ch = sw > .2 ? "0" : "o"; c=1; } else {ch = R() < .5 ? "o" : "."; c = 1;}
+                    add(x,y,ch, R() < .07 ? 2 : c);
+                });
+                if (type === "puff") grid ((x,y) => {
+                    const d = Math.hypot(x,y) / r;
+                    if (d > 1 || R() < .2 + d * .35) return;
+                    add(x, y, "oox%*#." [Math.floor(R() * 7)], d < .55 ? 0 :1);
+                });
+                if (type === "daisy") petals(7 + Math.floor(R() * 3), .38, [-.28, .28], .3);
+                if (type === "sun") petals(14, .5, [-.22, .22], .46);
+                if (type === "tulip") grid((x, y) => {
+                    const ex = x / (r * .72), ey = (y - r * .1) / (r * .9);
+                    if (ex * ex + ey * ey > 1) return;
+                    const top = y < -r * .35, ax = Math.abs(x) / (r * .72);
+                    if (top && !(ax < .18 || (ax > .45 && ax < .88))) return;
+                    add(x, y, top ? "o" : "0", top ? 1 : 0);
+                });
+                if (type === "spike") {
+                    const n = Math.round(r * 2.6);
+                    for (let j = 0; j < n; j++) {
+                        const t = j / n, w = (1 - t) * .9 + .25, cols = Math.max(1, Math.round(w * 2/ .6) + 1);
+                        for (let c = 0; c < cols; c++) add ((c - (cols - 1) / 2) * .6, -j * .8, t > .72 ? "o" : "0", t > .55 ? 1 : 0);
+                    }
+                }
+                if (type === "blade") {
+                    const n = Math.round(r * 2.4), lean = (R() - .5) * 1.2;
+                    for (let j = 0; j < n; j++) {
+                        const t = j / n, w = Math.sin(Math.PI * Math.min(.95, t + .1)) * .7, x0 = lean * t * t * 2;
+                        for (let x = -w; x <= w + .01; x += .6) add(x0 + x, r * .9 - j * .8, lean > 0 ? "/" : "\\", x > 0 ? 1 : 0);
+                        if (w < .3) add (x0, r * .9 - j * .8, "|", 1);
+                    }
+                }
+                P.box = P.reduce((b, p) => [Math.min(b[0], p.x), Math.max(b[1], p.x), Math.min(b[2], p.y), Math.max(b[3], p.y)], [0,0,0,0]);
+                return P;
+            }
+
+            function build(t) {
+                const T = THEMES[t], R = rng(101 + t * 37), out = [];
+                T.layers.forEach((L, li) => {
+                    const c0 = Math.cos(L.th[0]), c1 = Math.cos(L.th[1]);
+                    for (let k = 0; k < L.n; k++) {
+                        //golden-angle spiral with equal area per flower = neat, even packing
+                        const th = Math.acos(c0 + (c1 - c0) * (k + .5)/ L.n), az = k * 2.39996 + li * 1.3 + R() * .25;
+                        const r = L.r[0] + R() * (L.r[1] - L.r[0]), pal = L.pals[Math.floor(R() * L.pals.length)];
+                        out.push({type: L.type, th, az, r, pal, pts: shape(L.type, r, R), ph: R() * 6, push: L.push || 1});
+                    }
+                });
+                out.sort((a, b) => a.th - b.th).forEach((h, i) => h.delay = i* .025);
+                return out;
+            }
+
+            function layout() {
+                DPR = Math.min(devicePixelRatio || 1, 2);
+                W = innerWidth; H = innerHeight;
+                cv.width = off.width = W * DPR; cv.height = off.height = H * DPR;
+                glow.width = Math.ceil(W/5); glow.height = Math.ceil(H/5);
+                const bottom = H - 190;
+                fs = 10;
+                for (let pass = 0; pass < 3; pass++) {
+                    Hb = Math.min(bottom - 24 - 7 * fs, W * 1.05);
+                    fs = Math.max(6, Math.min(13, Hb / 46));
+                }
+                F = {x: W/2, y:bottom};
+                YW = F.y - .46 * Hb; WW = .21 * Hb; CY = F.y - .62 * Hb; RX = .45* Hb; RY = .3 * Hb; D= Hb * 3;
+                KX = Math.min(1, (W/2 -12 -3 * fs) / (RX * D/ (D-RX)));
+                const S = rng(7);
+                stars = Array.from({length: Math.round(W * H / 9000)}, () => {
+                    const big = S() <.06;
+                    return {x: S() * W, y: S() * H * .92, ch: big ? "+" : [".", "·", "*", "."][Math.floor(S() * 4)],
+                    c: big ? ["#7dffb0","#ff9ad1","#9fd0ff"][Math.floor(S() * 3)] : "#ffffff", sp: .6 + S() * 1.8, ph: S() * 6, big}; 
+                });
+            }
+
+            function pos(h, T) {
+                const t = h.th + (RM ? 0 : Math.sin(T * .8 + h.ph) * .02), a = h.az + ROT, s = Math.sin(t) * h.push;
+                const x = s * Math.cos(a) * RX, z0 = s * Math.sin(a) * RX, y0 = Math.cos(t) * RY * h.push;
+                const y = y0 * PC + z0 * PS * .8, z = z0 * PC - y0 * PS, p = D / (D + z);
+                return {x: F.x + x * KX * p, y: CY - y * p, z, p};
+            }
+            function drawWrap(th, wg) {
+                const ww = WW * KX, top = F.y - (F.y - YW) * wg, wAt = y => ww * (F.y - y) / (F.y - YW);
+                oc.globalAlpha = 1; oc.fillStyle = "#0d0913";
+                oc.beginPath(); oc.moveTo(F.x, F.y);
+                if (wg >= 1) { oc.lineTo(F.x + ww, YW); oc.ellipse(F.x, YW, ww, ww * .22, 0, 0, Math.PI); }
+                else { oc.lineTo(F.x + wAt(top), top); oc.lineTo(F.x - wAt(top), top); }
+                oc.closePath(); oc.fill();
+                oc.font = `600 ${fs}px "IBM Plex Mono",monospace`;
+                for (let y = F.y; y >= top; y -= fs * .8) {
+                    const w = wAt(y);
+                    for (let x = -w; x <= w + .01; x += fs * .6) {
+                        const u = Math.max(-1, Math.min(1, x / (w || 1))), lit = Math.sqrt(1 - u * u);
+                        const st = ((Math.floor((-Math.acos(u) - ROT) * 3) % 2) + 2) % 2, edge = Math.abs(u) > .88;
+                        oc.globalAlpha = .3 + .7 * lit;
+                        oc.fillStyle = edge ? th.rim : th.wrap[st];
+                        oc.fillText(edge ? (u < 0 ? "/" : "\\") : st ? ":" : ".", F.x + x, y + (1 - lit) * fs * .25 * (F.y - y) / (F.y - YW));}
+                }
+            
+            if (wg < 1) return;
+            oc.fillStyle = th.rim;
+            for (let a = 0; a <= Math.PI + .01; a += .09) {
+              oc.globalAlpha = .4 + .6 * Math.sin(a);
+              oc.fillText("~", F.x + Math.cos(a) * ww, YW + Math.sin(a) * ww * .22);
+            }
+            const yr = F.y - (F.y - YW) * .42, wr = wAt(yr);
+            oc.fillStyle = th.ribbon;
+            for (let x = -wr; x <= wr + .01; x += fs * .6) {
+                const lit = Math.sqrt(1 - Math.min(1, (x / wr) ** 2));
+                oc.globalAlpha = .4 + .6 * lit; oc.fillText("=", F.x + x, yr + lit * fs * .35);
+            }
+            oc.globalAlpha = 1; oc.fillStyle = th.knot;
+            oc.font = `700 ${fs * 1.3}px "IBM Plex Mono",monospace`;
+            oc.fillText("}@{", F.x, yr + fs * .35);
+            oc.font = `600 ${fs}px "IBM Plex Mono",monospace`; oc.fillStyle = th.ribbon;
+            for (let k = 1; k <= 3; k++) {
+                oc.fillText("/", F.x - k * fs * .45, yr + fs * .35 + k * fs * .8);
+                oc.fillText("\\", F.x + k * fs * .45, yr + fs * .35 + k * fs * .8);
+            }
+        }
+
+            function drawBouquet(T) {
+  oc.setTransform(DPR, 0, 0, DPR, 0, 0);
+  oc.clearRect(0, 0, W, H);
+  oc.textAlign = "center"; oc.textBaseline = "middle";
+  if (old && T - oldT >= .35) { old = null; bloomT = T; }
+  const th = THEMES[theme], set = old || heads, fade = old ? clamp(1 - (T - oldT) / .35) : 1;
+  const wg = RM ? 1 : clamp(T / .8), sg = RM ? 1 : clamp((T - .5) / 1.2);
+  const list = set.map(h => ({h, q: pos(h, T)})).sort((a, b) => b.q.z - a.q.z);
+  // stems
+  oc.font = `600 ${fs}px "IBM Plex Mono",monospace`;
+  for (const {h, q} of list) {
+    const shade = 1 - .5 * clamp((q.z / RX + 1) / 2);
+    const S = {x: F.x + Math.max(-.75, Math.min(.75, (q.x - F.x) / (RX * KX))) * WW * KX * .8, y: YW + fs * .6};
+    const dx = q.x - S.x, dy = q.y - S.y, len = Math.hypot(dx, dy) || 1, step = fs * .55;
+    const sl = Math.atan2(dx, -dy), ch = Math.abs(sl) < .15 ? "|" : sl > 0 ? "/" : "\\";
+    oc.globalAlpha = (.25 + .55 * shade) * (old ? fade : 1);
+    for (let k = 0, n = Math.floor(len * sg / step); k < n; k++) {
+      oc.fillStyle = GREENS[(k + Math.round(h.ph * 3)) % 4];
+      oc.fillText(k % 4 === 3 ? ":" : ch, S.x + dx * k * step / len, S.y + dy * k * step / len);
+    }
+  }
+  drawWrap(th, wg);
+  // heads, back to front, each with a dark backing so it covers what is behind
+  for (const {h, q} of list) {
+    const b = old ? fade : back(clamp((T - bloomT - h.delay) / .7));
+    if (b <= 0) continue;
+    const shade = 1 - .5 * clamp((q.z / RX + 1) / 2), s = fs * b * q.p, bx = h.pts.box;
+    if (h.type !== "blade") {
+      oc.globalAlpha = .82 * clamp(b); oc.fillStyle = "#0d0913";
+      oc.beginPath();
+      oc.ellipse(q.x + (bx[0] + bx[1]) / 2 * s, q.y + (bx[2] + bx[3]) / 2 * s,
+        ((bx[1] - bx[0]) / 2 + .35) * s, ((bx[3] - bx[2]) / 2 + .4) * s, 0, 0, 6.2832);
+      oc.fill();
+    }
+    oc.globalAlpha = clamp(b) * (.4 + .6 * shade);
+    oc.font = `600 ${fs * q.p}px "IBM Plex Mono",monospace`;
+    for (const p of h.pts) {
+      oc.fillStyle = h.pal[p.c] || h.pal[1];
+      oc.fillText(p.ch, q.x + p.x * s, q.y + p.y * s);
+    }
+  }
+  oc.globalAlpha = 1;
+}
+
+const CAPTION_AT = () => 1.2 + Math.max(...heads.map(h => h.delay)) + .9;
+
+function frame(now) {
+  const T = RM ? 99 : (now - start) / 1000, dt = Math.min(.05, (now - last) / 1000);
+  last = now; curT = T;
+  if (!RM && !drag) { ROT += (.2 + vel) * dt; vel *= Math.pow(.25, dt); }
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const bg = ctx.createRadialGradient(W / 2, H * .5, 0, W / 2, H * .5, Math.max(W, H) * .75);
+  bg.addColorStop(0, "#1a1224"); bg.addColorStop(1, "#08060d");
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+
+  for (const s of stars) {
+    ctx.globalAlpha = .2 + .7 * Math.abs(Math.sin(now / 1000 * s.sp + s.ph));
+    ctx.fillStyle = s.c;
+    ctx.font = `600 ${s.big ? fs * 1.6 : fs * .9}px "IBM Plex Mono",monospace`;
+    ctx.fillText(s.ch, s.x, s.y);
+  }
+
+  // bouquet: drawn off-screen, then a small blurry copy adds the soft glow
+  drawBouquet(T);
+  gc.clearRect(0, 0, glow.width, glow.height);
+  gc.drawImage(off, 0, 0, glow.width, glow.height);
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+  ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = .6;
+  ctx.drawImage(glow, 0, 0, W, H);
+  ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
+  ctx.drawImage(off, 0, 0, W, H);
+
+  if (!RM && T > CAPTION_AT() && !old) {
+    heartClock += dt;
+    if (heartClock > .6) {
+      heartClock = 0;
+      const q = pos(heads[Math.floor(Math.random() * heads.length)], T);
+      if (q.z < 0) hearts.push({x: q.x, y: q.y, vx: (Math.random() - .5) * 14, life: 0});
+    }
+  }
+  hearts = hearts.filter(p => (p.life += dt) < 3.2);
+  ctx.font = `600 ${fs * 1.3}px "IBM Plex Mono",monospace`;
+  for (const p of hearts) {
+    p.x += p.vx * dt + Math.sin(p.life * 3) * .3; p.y -= 26 * dt;
+    ctx.globalAlpha = Math.sin(Math.PI * p.life / 3.2) * .9;
+    ctx.fillStyle = "#ff8fa3"; ctx.fillText("♥", p.x, p.y);
+  }
+  sparks = sparks.filter(p => (p.life += dt) < p.max);
+  ctx.font = `700 ${fs * 1.2}px "IBM Plex Mono",monospace`;
+  for (const p of sparks) {
+    p.vy += 120 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+    ctx.globalAlpha = 1 - p.life / p.max;
+    ctx.fillStyle = p.c; ctx.fillText(p.ch, p.x, p.y);
+  }
+  ctx.globalAlpha = 1;
+
+  const ct = T - CAPTION_AT();
+  if (ct > 0 || barShown) {
+    const shown = barShown ? CAPTION : CAPTION.slice(0, Math.floor(ct / .07));
+    ctx.font = `600 ${Math.max(13, fs * 1.2)}px "IBM Plex Mono",monospace`;
+    ctx.shadowColor = "#ff8fa3"; ctx.shadowBlur = 10; ctx.fillStyle = "#ffe6ec";
+    ctx.fillText(shown + (shown.length < CAPTION.length && Math.floor(now / 300) % 2 ? "_" : ""), F.x, F.y + 26);
+    ctx.shadowBlur = 0;
+    if (shown.length === CAPTION.length) {
+      ctx.globalAlpha = .5; ctx.fillStyle = "#cbbfd6";
+      ctx.font = `500 12px "IBM Plex Mono",monospace`;
+      ctx.fillText("drag to spin · tap the bouquet to change the flowers", F.x, F.y + 48);
+      ctx.globalAlpha = 1;
+      if (!barShown) { barShown = true; $("#bar").classList.add("on"); }
+    }
+  }
+  requestAnimationFrame(frame);
+}
+
+function setTheme(i) {
+  if (old) return;
+  old = heads; oldT = curT;
+  theme = (i + THEMES.length) % THEMES.length;
+  heads = build(theme);
+  const t = $("#tname"); t.classList.add("swap");
+  setTimeout(() => { t.textContent = THEMES[theme].name; t.classList.remove("swap"); }, 300);
+}
+
+function burst(x, y) {
+  const chars = ["*", "+", "♥", "o", "·"], cols = ["#ff8fa3","#ffd27a","#c7a6ff","#7dffb0","#ffffff"];
+  for (let k = 0; k < 18; k++) {
+    const a = Math.random() * 6.28, v = 60 + Math.random() * 140;
+    sparks.push({x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, life: 0, max: .9 + Math.random() * .6,
+      ch: chars[k % 5], c: cols[Math.floor(Math.random() * 5)]});
+  }
+}
+const onBouquet = (x, y) => Math.abs(x - F.x) < RX * KX * 1.15 + 2 * fs && y > CY - RY - 5 * fs && y < F.y;
+
+cv.addEventListener("pointerdown", e => {
+  drag = {lx: e.clientX, moved: 0, t: performance.now()};
+  cv.setPointerCapture(e.pointerId); cv.style.cursor = "grabbing";
+});
+cv.addEventListener("pointermove", e => {
+  if (!drag) return;
+  const dx = e.clientX - drag.lx, now = performance.now(), dt = Math.max(.008, (now - drag.t) / 1000);
+  ROT += dx * .008; vel = dx * .008 / dt - .2; drag.lx = e.clientX; drag.t = now; drag.moved += Math.abs(dx);
+});
+const endDrag = e => {
+  if (!drag) return;
+  if (drag.moved < 6) { burst(e.clientX, e.clientY); vel = 0; if (barShown && onBouquet(e.clientX, e.clientY)) setTheme(theme + 1); }
+  vel = Math.max(-4, Math.min(4, vel));
+  drag = null; cv.style.cursor = "grab";
+};
+cv.addEventListener("pointerup", endDrag);
+cv.addEventListener("pointercancel", endDrag);
+
+$("#prev").addEventListener("click", () => setTheme(theme - 1));
+$("#next").addEventListener("click", () => setTheme(theme + 1));
+const veil = $("#veil");
+const openCard = () => { veil.classList.add("on"); $("#close").focus(); };
+const closeCard = () => { veil.classList.remove("on"); $("#open").focus(); };
+$("#open").addEventListener("click", openCard);
+$("#close").addEventListener("click", closeCard);
+veil.addEventListener("click", e => { if (e.target === veil) closeCard(); });
+addEventListener("keydown", e => {
+  if (e.key === "Escape" && veil.classList.contains("on")) closeCard();
+  else if (!veil.classList.contains("on") && barShown && e.key === "ArrowRight") setTheme(theme + 1);
+  else if (!veil.classList.contains("on") && barShown && e.key === "ArrowLeft") setTheme(theme - 1);
+});
+$("#replay").addEventListener("click", () => {
+  start = performance.now(); hearts = []; old = null; bloomT = 1.2; barShown = false; $("#bar").classList.remove("on");
+});
+
+let rt;
+addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(layout, 120); });
+layout();
+heads = build(theme);
+requestAnimationFrame(frame);
+
+
+
+            
+        </script>
+    </body>
+</html>
